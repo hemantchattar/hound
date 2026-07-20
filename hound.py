@@ -22,7 +22,7 @@ def ask(client:anthropic.Anthropic, question:str)->str:
     for _turn in range(10):
         response = client.messages.create(
             model = MODEL,
-            max_tokens = 512,
+            max_tokens = 4096,
             messages = messages,
             tools = [CALCULATOR_TOOL]
         )

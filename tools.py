@@ -1,3 +1,4 @@
+
 def calculator(a: float, b:float, operator: str) -> str:
     if operator == "add":
         result = a + b
@@ -6,7 +7,10 @@ def calculator(a: float, b:float, operator: str) -> str:
     elif operator == "multiply":
         result = a * b
     elif operator == "divide":
-        result = a / b
+        if b != 0:
+            result = a / b
+        else:
+            result = "Error: Division by zero is not allowed."
     else:
         result = f"unknown operator {operator}"
     return str(result)
