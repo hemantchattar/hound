@@ -67,3 +67,28 @@ SEARCH_TOOL = {
         },
         
     }
+
+def web_search(query: str, max_results: int=3) -> str:
+    try:
+        response = rag.tavily_client.search(query, top_k=max_results)
+        if not response["results"]:
+            return "No results found."
+        title = response["results"][0]["title"] 
+        url = response["results"][0]["url"]
+        content = response["results"][0]["content"]
+
+        return f"Title: {title}\tURL: {url} \n Content: {content}"
+    except Exception as e:
+        return f"Error occurred while searching: {e}"
+    
+WEB_SEARCH_TOOL = {
+    "name": "web_search",
+    "description": "searches the web for relevant information based on a query and returns the top_k results",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "query" : {"type": "string", "description": "the query to search for"},
+        },
+        "required": ["query"],
+    },
+}

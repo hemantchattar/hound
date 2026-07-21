@@ -6,7 +6,7 @@ import anthropic
 from dotenv import load_dotenv
 load_dotenv()
 
-from tools import calculator, CALCULATOR_TOOL, search_docs, SEARCH_TOOL
+from tools import calculator, CALCULATOR_TOOL, search_docs, SEARCH_TOOL, web_search, WEB_SEARCH_TOOL
 
 MODEL = "claude-opus-4-8"
 
@@ -25,8 +25,9 @@ def ask(client:anthropic.Anthropic, question:str)->str:
                     RAG, embeddings, quantization, agents, vector DBs). Use calculator for math.
 
                     Answer using what the tools return. When you use search_docs, cite the source document(s) 
-                    — the [filename] shown in each result. If nothing relevant comes back, say you don't 
-                    have enough information rather than guessing.
+                    — the [filename] shown in each result. If nothing relevant comes back, use web_search 
+                    to find information on the web. If you can't find an answer, say you don't know. 
+                    Do not make up answers. If you use web_search, cite the source URL(s) shown in the results.
                     """
 
     for _turn in range(10):
@@ -35,7 +36,7 @@ def ask(client:anthropic.Anthropic, question:str)->str:
             max_tokens = 4096,
             messages = messages,
             system = SYSTEM_PROMPT,
-            tools = [CALCULATOR_TOOL, SEARCH_TOOL]
+            tools = [CALCULATOR_TOOL, SEARCH_TOOL, WEB_SEARCH_TOOL]
         )
         # handle stop reasons
         if response.stop_reason == "end_turn":
@@ -57,6 +58,8 @@ def ask(client:anthropic.Anthropic, question:str)->str:
                     output = calculator(block.input["a"], block.input["b"], block.input["operator"])
                 elif block.name == "search_docs":
                     output = search_docs(block.input["query"], block.input.get("top_k", 3))
+                elif block.name == "web_search":
+                    output = web_search(block.input["query"], block.input.get("top_k", 3))
                 else:
                     output = f"unknown tool {block.name}"
 

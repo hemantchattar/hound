@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from collections.abc import Iterator
 import voyageai
@@ -13,6 +14,9 @@ chroma_client = chromadb.Client()
 collection = chroma_client.get_or_create_collection(name="hound",
                                                  metadata={"hnsw:space": "cosine"}
                                                  )
+
+from tavily import TavilyClient
+tavily_client = TavilyClient(api_key=os.getenv("TAVILY_API_KEY"))
 
 #load documents -> chunking -> embedding
 def load_documents(docs_dir: str)-> list[tuple[str, str]]:
