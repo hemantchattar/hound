@@ -42,7 +42,8 @@ answer + the sources it used
 |------|-----------|
 | **Agent loop** | Multi-step reasoning loop from scratch on the Claude API — tool-use, step cap, memory (message history) |
 | **Tool routing** | A registry (`name → function`) so the loop dispatches by tool name and stays tool-agnostic |
-| **RAG as a tool** | `search_docs`: load → chunk → embed → cosine-similarity retrieval, exposed as one tool |
+| **RAG as a tool** | `search_docs`: load → chunk → embed → **vector search over a Chroma vector DB**, exposed as one tool |
+| **Vector DB** | **Chroma** for storage + similarity search (the production step up from lore's hand-written in-memory cosine) |
 | **Embeddings** | Hosted **Voyage AI** embeddings (contrast with lore's local sentence-transformers) |
 | **Web search** | A live `web_search` tool (backend TBD — Tavily / DuckDuckGo / Anthropic web search) |
 | **Evaluation** | An eval harness with **LLM-as-judge** — scores answer quality *and* whether the sources support the answer |
@@ -69,4 +70,4 @@ python hound.py "your question here"
 
 ## Built with
 
-Python · Claude API (Anthropic SDK) · Voyage AI (embeddings) · LangGraph · MCP · NumPy
+Python · Claude API (Anthropic SDK) · Voyage AI (embeddings) · Chroma (vector DB) · LangGraph · MCP

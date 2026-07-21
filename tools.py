@@ -1,3 +1,6 @@
+import rag
+from functools import cache
+
 
 def calculator(a: float, b:float, operator: str) -> str:
     if operator == "add":
@@ -32,3 +35,35 @@ CALCULATOR_TOOL ={
         "required":["a", "b", "operator"]
     }
 }
+
+@cache
+def get_collection():
+    return rag.build_index()
+
+
+def search_docs(query: str,top_k: int=3) -> str:
+    
+    collection = get_collection()
+    similar_chunks = collection.query(
+        query_embeddings=rag.query_embedding(query),
+        n_results=top_k,
+        include=["documents", "metadatas"]
+    )
+    docs = similar_chunks['documents'][0]
+    metas = similar_chunks['metadatas'][0]
+
+    lines = [f"[{meta['source']}] {doc}" for doc, meta in zip(docs, metas)]
+    return "\n\n".join(lines)
+
+SEARCH_TOOL = {
+    "name": "search_docs",
+    "description": "searches for relevant documents based on a query and returns the top_k results",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "query": {"type": "string", "description": "the query to search for"},
+             },
+             "required": ["query"],
+        },
+        
+    }

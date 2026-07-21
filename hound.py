@@ -6,7 +6,7 @@ import anthropic
 from dotenv import load_dotenv
 load_dotenv()
 
-from tools import calculator, CALCULATOR_TOOL
+from tools import calculator, CALCULATOR_TOOL, search_docs, SEARCH_TOOL
 
 MODEL = "claude-opus-4-8"
 
@@ -24,7 +24,7 @@ def ask(client:anthropic.Anthropic, question:str)->str:
             model = MODEL,
             max_tokens = 4096,
             messages = messages,
-            tools = [CALCULATOR_TOOL]
+            tools = [CALCULATOR_TOOL, SEARCH_TOOL]
         )
         # handle stop reasons
         if response.stop_reason == "end_turn":
@@ -42,7 +42,13 @@ def ask(client:anthropic.Anthropic, question:str)->str:
         for block in response.content:
             if block.type == "tool_use":
                 print(f"[Claude called {block.name} {block.input}]")
-                output = calculator(block.input["a"], block.input["b"], block.input["operator"])
+                if block.name == "calculator":
+                    output = calculator(block.input["a"], block.input["b"], block.input["operator"])
+                elif block.name == "search_docs":
+                    output = search_docs(block.input["query"], block.input.get("top_k", 3))
+                else:
+                    output = f"unknown tool {block.name}"
+                    
                 tool_result.append({
                     "type": "tool_result",
                     "tool_use_id": block.id,
