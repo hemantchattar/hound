@@ -18,12 +18,23 @@ def build_client() -> anthropic.Anthropic:
 
 def ask(client:anthropic.Anthropic, question:str)->str:
     messages=[{"role": "user", "content": question}]
+    
+    SYSTEM_PROMPT = """You are a research assistant that answers questions using the available tools.
+
+                    Use search_docs for questions about the local knowledge base (AI/ML engineering:
+                    RAG, embeddings, quantization, agents, vector DBs). Use calculator for math.
+
+                    Answer using what the tools return. When you use search_docs, cite the source document(s) 
+                    — the [filename] shown in each result. If nothing relevant comes back, say you don't 
+                    have enough information rather than guessing.
+                    """
 
     for _turn in range(10):
         response = client.messages.create(
             model = MODEL,
             max_tokens = 4096,
             messages = messages,
+            system = SYSTEM_PROMPT,
             tools = [CALCULATOR_TOOL, SEARCH_TOOL]
         )
         # handle stop reasons
@@ -38,7 +49,7 @@ def ask(client:anthropic.Anthropic, question:str)->str:
         messages.append({"role": "assistant", "content": response.content})
 
         tool_result = []
-
+        
         for block in response.content:
             if block.type == "tool_use":
                 print(f"[Claude called {block.name} {block.input}]")
@@ -48,7 +59,7 @@ def ask(client:anthropic.Anthropic, question:str)->str:
                     output = search_docs(block.input["query"], block.input.get("top_k", 3))
                 else:
                     output = f"unknown tool {block.name}"
-                    
+
                 tool_result.append({
                     "type": "tool_result",
                     "tool_use_id": block.id,
