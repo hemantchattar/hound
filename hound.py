@@ -6,6 +6,7 @@ import anthropic
 from dotenv import load_dotenv
 load_dotenv()
 
+from datetime import date
 from tools import calculator, CALCULATOR_TOOL, search_docs, SEARCH_TOOL, web_search, WEB_SEARCH_TOOL
 
 MODEL = "claude-opus-4-8"
@@ -19,11 +20,15 @@ def build_client() -> anthropic.Anthropic:
 def ask(client:anthropic.Anthropic, question:str)->str:
     messages=[{"role": "user", "content": question}]
     
-    SYSTEM_PROMPT = """You are a research assistant that answers questions using the available tools.
+    SYSTEM_PROMPT = f"""You are a research assistant that answers questions using the available tools.
 
                     Use search_docs for questions about the local knowledge base (AI/ML engineering:
                     RAG, embeddings, quantization, agents, vector DBs). Use calculator for math.
 
+                    Today's date is {date.today()}.
+
+                    When answering about current or recent events, search using the current year — not an older one.
+            
                     Answer using what the tools return. When you use search_docs, cite the source document(s) 
                     — the [filename] shown in each result. If nothing relevant comes back, use web_search 
                     to find information on the web. If you can't find an answer, say you don't know. 
@@ -59,7 +64,7 @@ def ask(client:anthropic.Anthropic, question:str)->str:
                 elif block.name == "search_docs":
                     output = search_docs(block.input["query"], block.input.get("top_k", 3))
                 elif block.name == "web_search":
-                    output = web_search(block.input["query"], block.input.get("top_k", 3))
+                    output = web_search(block.input["query"], block.input.get("max_results", 3))
                 else:
                     output = f"unknown tool {block.name}"
 
