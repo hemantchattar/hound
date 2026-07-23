@@ -2,19 +2,15 @@
 
 An AI **research agent** that hounds down the answer to a hard question — it autonomously
 decides what to look up across the **web** and a **local knowledge base**, loops until it has
-enough, and answers **with citations**. Built from scratch (no agent framework first), then
-re-implemented in LangGraph, with a real evaluation harness.
-
-> Third in a series: [`lore`](https://github.com/hemantchattar/lore) (RAG) → `hawk` (edge AI) → **`hound`** (agents).
-
-**Status:** 🚧 in progress
+enough, and answers **with citations**. Built from scratch on the Claude API (no agent
+framework), with a real **LLM-as-judge evaluation harness**.
 
 ## Why this project
 
-Built to cover the highest-demand LLM-application skills — **agents** and **evaluation** — mapped to
-what real job descriptions ask for (e.g. Sarvam AI's "Applied AI Engineer, Agents": build agents
-end-to-end with tool use, memory, evaluation; LangGraph; MCP servers). The point isn't answering a
-question — it's the **agent loop, tool routing, and measuring whether the answers are actually good**.
+hound is about the parts that make an agent actually *work* — not a wrapper around one LLM call,
+but an autonomous **reasoning loop** that routes between tools, **grounds** every answer in real
+sources with citations, and gets **evaluated** for whether its answers are actually good. RAG over
+a vector DB, live web search, and a calculator are the tools; the agent decides which to use.
 
 ## What it does
 
@@ -27,47 +23,80 @@ question
 │    picks a tool, runs it, feeds result back,  │
 │    loops until it can answer (capped steps)   │
 └─────────────────────────────────────────────┘
-   │        │              │
-   ▼        ▼              ▼
- web_search  search_docs   calculator
- (the web)   (local RAG)   (…)
+   │            │              │
+   ▼            ▼              ▼
+ search_docs   web_search     calculator
+ (local RAG)   (live web)     (math)
    │
    ▼
 answer + the sources it used
 ```
 
-## Techs & concepts covered
+The agent **chooses** the tool per question — local docs for things in its knowledge base, the
+live web for current events, a calculator for math — grounds its answer in what came back,
+**cites the source** (`[filename]` or URL), and says **"I don't know"** rather than making things up.
+
+## Demo
+
+```
+$ python hound.py "what is INT8 quantization?"
+[Claude called search_docs {'query': 'INT8 quantization'}]
+INT8 quantization reduces a network's weights from FP32 to 8-bit integers — ~4x smaller,
+1–2% accuracy loss. Applied via post-training quantization (PTQ) or quantization-aware
+training (QAT). [quantization.md]
+
+$ python hound.py "what protest is going on in India?"
+[Claude called web_search {'query': 'India protests 2026'}]
+The 2026 Delhi Jantar Mantar protests, led by student groups, are demanding the Education
+Minister's resignation over the NEET paper leak... Source: https://en.wikipedia.org/...
+
+$ python hound.py "what is 17 * 23 + 100?"
+[Claude called calculator {'a': 17, 'b': 23, 'operator': 'multiply'}]
+[Claude called calculator {'a': 391, 'b': 100, 'operator': 'add'}]
+491.
+
+$ python hound.py "what did I eat for breakfast today?"
+I don't have any way to know that — it's not in my knowledge base and not something I can
+look up.
+```
+
+One agent, four behaviors: **retrieve + cite**, **web + cite**, **compute**, **refuse**.
+
+## Techs & concepts
 
 | Area | What / how |
 |------|-----------|
-| **Agent loop** | Multi-step reasoning loop from scratch on the Claude API — tool-use, step cap, memory (message history) |
-| **Tool routing** | A registry (`name → function`) so the loop dispatches by tool name and stays tool-agnostic |
-| **RAG as a tool** | `search_docs`: load → chunk → embed → **vector search over a Chroma vector DB**, exposed as one tool |
-| **Vector DB** | **Chroma** for storage + similarity search (the production step up from lore's hand-written in-memory cosine) |
-| **Embeddings** | Hosted **Voyage AI** embeddings (contrast with lore's local sentence-transformers) |
-| **Web search** | A live `web_search` tool (backend TBD — Tavily / DuckDuckGo / Anthropic web search) |
-| **Evaluation** | An eval harness with **LLM-as-judge** — scores answer quality *and* whether the sources support the answer |
-| **MCP** | Expose the tools via a small **MCP server** (a rare, differentiating skill) |
-| **LangGraph** | Re-implement the loop in **LangGraph** — so I can speak to the framework, having built the raw version first |
+| **Agent loop** | Multi-step reasoning loop from scratch on the Claude API — tool-use, capped iterations, memory (message history) |
+| **Tool routing** | A registry so the loop dispatches by tool name and stays tool-agnostic — new tools slot in without touching the loop |
+| **RAG as a tool** | `search_docs`: load → chunk → embed → **vector search over Chroma**, exposed as one tool the agent can choose |
+| **Vector DB** | **Chroma** (cosine / HNSW index) for storage + similarity search — the production step up from lore's hand-written in-memory cosine |
+| **Embeddings** | Hosted **Voyage AI** embeddings (document vs. query modes; contrast with lore's local sentence-transformers) |
+| **Web search** | Live `web_search` via **Tavily**, with error-as-string handling so a failed call can't crash the loop |
+| **Grounding + citations** | System prompt makes the agent answer only from tool results, cite sources, and refuse when nothing relevant comes back |
+| **Temporal grounding** | Injects the current date into the system prompt so the agent searches the current year and doesn't answer with stale, training-cutoff-era info |
+| **Evaluation** | `eval.py`: a test set (incl. adversarial paraphrases + should-refuse cases) scored by an **LLM-as-judge** — measures answer quality *and* source grounding, not just retrieval |
 
-## Roadmap (milestones)
+## Roadmap
 
-- [x] **HOUND-1** — Agent core: multi-step tool-use loop (with a dummy `calculator` tool)
-- [ ] **HOUND-2** — Real tools: registry-based dispatch + `search_docs` (RAG) + `web_search`, answers with citations
-- [ ] **HOUND-3** — Evaluation harness: test set + LLM-as-judge (answer quality + source grounding)
-- [ ] **HOUND-4** — MCP server exposing the tools
-- [ ] **HOUND-5** — LangGraph re-implementation of the loop
+Planned extensions:
+- **MCP server** — expose hound's tools over the Model Context Protocol, so any MCP client (e.g. Claude Desktop) can use them.
+- **LangGraph** — re-implement the agent loop in LangGraph (built from scratch first to understand the internals).
 
 ## Quickstart
 
 ```bash
 python -m venv venv && source venv/bin/activate
-pip install -r requirements.txt        # anthropic, python-dotenv, voyageai, ...
-# .env: ANTHROPIC_API_KEY=...  VOYAGE_API_KEY=...
+pip install -r requirements.txt
+# .env:  ANTHROPIC_API_KEY=...   VOYAGE_API_KEY=...   TAVILY_API_KEY=...
 
-python hound.py "your question here"
+python hound.py "what is INT8 quantization?"   # searches the local docs/ knowledge base
+python hound.py "what's the latest in AI?"      # searches the web
+python eval.py                                   # grade the agent's answers (LLM-as-judge)
 ```
+
+The local knowledge base is the markdown files in `docs/` (a small AI/ML-engineering corpus) —
+swap in your own.
 
 ## Built with
 
-Python · Claude API (Anthropic SDK) · Voyage AI (embeddings) · Chroma (vector DB) · LangGraph · MCP
+Python · Claude API (Anthropic SDK) · Voyage AI (embeddings) · Chroma (vector DB) · Tavily (web search) · Pydantic

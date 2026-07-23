@@ -60,7 +60,7 @@ def judge(client: anthropic.Anthropic, question: str, answer: str, criteria: str
 def evaluate() -> None:
     passed = 0
     for case in TEST_CASES:
-        time.sleep(20)
+        
         answer = ask(client, case["question"])
         verdict = judge(client, case["question"], answer, case["criteria"])
         if verdict.passed:
