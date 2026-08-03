@@ -76,11 +76,17 @@ One agent, four behaviors: **retrieve + cite**, **web + cite**, **compute**, **r
 | **Temporal grounding** | Injects the current date into the system prompt so the agent searches the current year and doesn't answer with stale, training-cutoff-era info |
 | **Evaluation** | `eval.py`: a test set (incl. adversarial paraphrases + should-refuse cases) scored by an **LLM-as-judge** — measures answer quality *and* source grounding, not just retrieval |
 
+## Two implementations
+
+The same agent, built twice:
+
+- **`hound.py`** — the agent loop written **from scratch** on the Anthropic SDK: hand-written tool dispatch, message loop, and grounding. Built first, to understand every layer.
+- **`hound_graph.py`** — the same agent re-implemented in **LangGraph**: `StateGraph` + `ToolNode` + `tools_condition`, plus checkpointer-based **multi-turn memory** — a stateful conversation the from-scratch CLI doesn't have.
+
 ## Roadmap
 
-Planned extensions:
+Planned:
 - **MCP server** — expose hound's tools over the Model Context Protocol, so any MCP client (e.g. Claude Desktop) can use them.
-- **LangGraph** — re-implement the agent loop in LangGraph (built from scratch first to understand the internals).
 
 ## Quickstart
 
@@ -92,6 +98,8 @@ pip install -r requirements.txt
 python hound.py "what is INT8 quantization?"   # searches the local docs/ knowledge base
 python hound.py "what's the latest in AI?"      # searches the web
 python eval.py                                   # grade the agent's answers (LLM-as-judge)
+
+python hound_graph.py                            # same agent in LangGraph — multi-turn REPL with memory
 ```
 
 The local knowledge base is the markdown files in `docs/` (a small AI/ML-engineering corpus) —
@@ -99,4 +107,4 @@ swap in your own.
 
 ## Built with
 
-Python · Claude API (Anthropic SDK) · Voyage AI (embeddings) · Chroma (vector DB) · Tavily (web search) · Pydantic
+Python · Claude API (Anthropic SDK) · LangGraph · Voyage AI (embeddings) · Chroma (vector DB) · Tavily (web search) · Pydantic
