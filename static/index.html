@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hound</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      margin: 0; padding: 2rem 1rem;
+      background: #0f1117; color: #e6e6e6;
+      display: flex; justify-content: center;
+    }
+    .wrap { width: 100%; max-width: 680px; }
+    h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+    .tag { color: #8a93a6; margin: 0 0 1.5rem; font-size: .95rem; }
+    .row { display: flex; gap: .5rem; }
+    input {
+      flex: 1; padding: .75rem .9rem; font-size: 1rem;
+      border: 1px solid #2a2f3a; border-radius: 8px;
+      background: #171a21; color: #e6e6e6;
+    }
+    button {
+      padding: .75rem 1.1rem; font-size: 1rem; font-weight: 600;
+      border: 0; border-radius: 8px; cursor: pointer;
+      background: #4f7cff; color: #fff;
+    }
+    button:disabled { opacity: .5; cursor: default; }
+    .answer {
+      margin-top: 1.5rem; padding: 1rem 1.2rem;
+      background: #171a21; border: 1px solid #2a2f3a; border-radius: 10px;
+      white-space: pre-wrap; line-height: 1.55; min-height: 2rem;
+    }
+    .sources { margin-top: .9rem; font-size: .85rem; color: #8a93a6; }
+    .sources span {
+      display: inline-block; background: #20242e; padding: .2rem .6rem;
+      border-radius: 999px; margin: .2rem .3rem .2rem 0;
+    }
+    .muted { color: #8a93a6; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🐺 Hound</h1>
+    <p class="tag">An AI research agent — grounded answers with cited sources.</p>
+
+    <div class="row">
+      <input id="q" type="text" placeholder="Ask a question..." autofocus
+             onkeydown="if(event.key==='Enter') ask()" />
+      <button id="btn" onclick="ask()">Ask</button>
+    </div>
+
+    <div id="answer" class="answer muted">Answers will appear here.</div>
+    <div id="sources" class="sources"></div>
+  </div>
+
+  <script>
+    async function ask() {
+      const input = document.getElementById("q");
+      const btn = document.getElementById("btn");
+      const answerEl = document.getElementById("answer");
+      const sourcesEl = document.getElementById("sources");
+      const question = input.value.trim();
+      if (!question) return;
+
+      btn.disabled = true;
+      answerEl.classList.remove("muted");
+      answerEl.textContent = "Thinking...";
+      sourcesEl.innerHTML = "";
+
+      try {
+        const res = await fetch("/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+
+        answerEl.textContent = data.answer || "(no answer)";
+        if (Array.isArray(data.sources) && data.sources.length) {
+          sourcesEl.innerHTML = "Sources: " +
+            data.sources.map(s => `<span>${s}</span>`).join("");
+        }
+      } catch (err) {
+        answerEl.textContent = "Error: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 from hound import build_client, ask
 import re
+from fastapi.responses import FileResponse
 
 app = FastAPI()
 
@@ -17,7 +18,7 @@ def extract_sources(answer: str) -> list[str]:
 
 @app.get("/")
 def read_root():
-    return {"message": "Hound - an AI research agent that answers questions with cited sources. POST your question to /ask, or explore the API at /docs."}
+    return FileResponse("static/index.html")
 
 @app.post("/ask")
 def ask_endpoint(query: Query):
