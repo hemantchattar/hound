@@ -57,6 +57,8 @@
   </div>
 
   <script>
+    const SESSION_ID = crypto.randomUUID();   // one conversation id per browser session
+
     async function ask() {
       const input = document.getElementById("q");
       const btn = document.getElementById("btn");
@@ -74,7 +76,7 @@
         const res = await fetch("/ask", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question }),
+          body: JSON.stringify({ question, session_id: SESSION_ID }),
         });
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();

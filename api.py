@@ -1,15 +1,15 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
-from hound import build_client, ask
 import re
+from hound_graph import app as agent_app
+
 from fastapi.responses import FileResponse
 
 app = FastAPI()
 
-client = build_client()
-
 class Query(BaseModel):
     question: str
+    session_id: str
 
 def extract_sources(answer: str) -> list[str]:
     bracketed = re.findall(r"\[([^\]]+)\]", answer)
@@ -22,5 +22,7 @@ def read_root():
 
 @app.post("/ask")
 def ask_endpoint(query: Query):
-    answer =ask(client, query.question)
-    return { "answer" : answer, "sources": extract_sources(answer)}
+    config = {"configurable": {"thread_id": query.session_id}}
+    result = agent_app.invoke({"messages": [("user", query.question)]}, config)
+    answer = result["messages"][-1].content
+    return {"answer": answer, "sources": extract_sources(answer)}
