@@ -3,7 +3,11 @@
 An AI **research agent** that hounds down the answer to a hard question — it autonomously
 decides what to look up across the **web** and a **local knowledge base**, loops until it has
 enough, and answers **with citations**. Built from scratch on the Claude API (no agent
-framework), with a real **LLM-as-judge evaluation harness**.
+framework), with a real **LLM-as-judge evaluation harness** — and **deployed** as a containerized
+FastAPI service.
+
+**🔗 Live demo: https://hound-702x.onrender.com** · API docs: [`/docs`](https://hound-702x.onrender.com/docs)
+<sub>(free-tier hosting — the first request after idle takes ~30–60 s to wake up)</sub>
 
 ## Why this project
 
@@ -83,6 +87,39 @@ The same agent, built twice:
 - **`hound.py`** — the agent loop written **from scratch** on the Anthropic SDK: hand-written tool dispatch, message loop, and grounding. Built first, to understand every layer.
 - **`hound_graph.py`** — the same agent re-implemented in **LangGraph**: `StateGraph` + `ToolNode` + `tools_condition`, plus checkpointer-based **multi-turn memory** — a stateful conversation the from-scratch CLI doesn't have.
 
+## Deployment
+
+hound runs as a web service, not just a CLI:
+
+```
+browser / client ──► FastAPI (api.py) ──► LangGraph agent (hound_graph.py) ──► tools
+                       │                        │
+                       ├─ GET  /   → web chat UI  └─ checkpointer: memory per session_id
+                       └─ POST /ask → JSON answer + sources
+```
+
+- **API** — `POST /ask` with `{"question": "...", "session_id": "..."}` returns
+  `{"answer": "...", "sources": [...]}`. Sources (`[filename]` citations and URLs) are extracted
+  from the answer so clients can render them separately.
+- **Rate limiting** — every `/ask` call spends real API credits, so the public endpoint is limited
+  with `slowapi`: **5/min and 30/day per IP**, plus a **global cap of 200/day** (per-IP limits can be
+  dodged by spoofing `X-Forwarded-For`, so the global cap is the real spend ceiling). Inputs are
+  validated with Pydantic (question ≤ 500 chars); over-limit requests get `429`, invalid ones `422`.
+- **Multi-turn memory** — `session_id` maps to the LangGraph `thread_id`, so each user gets their own
+  conversation that remembers earlier turns.
+- **Web UI** — a minimal chat page (`static/index.html`) served by FastAPI at `/`.
+- **Container** — `python:3.12-slim` image; the server binds to the `$PORT` the platform injects and
+  trusts the platform proxy's forwarded headers so rate limits see each visitor's real IP.
+  Secrets are passed as environment variables, never baked into the image (`.env` is excluded via
+  `.dockerignore`).
+- **Hosting** — deployed on **Render** from the Dockerfile. Only three env vars are needed:
+  `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `TAVILY_API_KEY`.
+
+Current limits (it's a demo, not a production system): the Chroma index, conversation memory and
+rate-limit counters are **in-memory**, so they rebuild/reset on restart, and it runs as a single instance. Next steps for
+production: persistent vector store + checkpointer (e.g. Postgres), async job queue for long
+research questions, multiple stateless replicas.
+
 ## Roadmap
 
 Planned:
@@ -100,6 +137,15 @@ python hound.py "what's the latest in AI?"      # searches the web
 python eval.py                                   # grade the agent's answers (LLM-as-judge)
 
 python hound_graph.py                            # same agent in LangGraph — multi-turn REPL with memory
+
+uvicorn api:app --reload                         # web UI + API at http://localhost:8000
+```
+
+Or with Docker:
+
+```bash
+docker build -t hound .
+docker run -p 8000:8000 --env-file .env hound    # then open http://localhost:8000
 ```
 
 The local knowledge base is the markdown files in `docs/` (a small AI/ML-engineering corpus) —
@@ -107,4 +153,4 @@ swap in your own.
 
 ## Built with
 
-Python · Claude API (Anthropic SDK) · LangGraph · Voyage AI (embeddings) · Chroma (vector DB) · Tavily (web search) · Pydantic
+Python · Claude API (Anthropic SDK) · LangGraph · Voyage AI (embeddings) · Chroma (vector DB) · Tavily (web search) · Pydantic · FastAPI · Docker · Render

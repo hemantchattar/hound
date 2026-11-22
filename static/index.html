@@ -78,13 +78,20 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ question, session_id: SESSION_ID }),
         });
+        if (res.status === 429) throw new Error("Rate limit reached (this is a free demo). Please try again in a minute.");
+        if (res.status === 422) throw new Error("Question must be 1–500 characters.");
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
 
         answerEl.textContent = data.answer || "(no answer)";
         if (Array.isArray(data.sources) && data.sources.length) {
-          sourcesEl.innerHTML = "Sources: " +
-            data.sources.map(s => `<span>${s}</span>`).join("");
+          // textContent, not innerHTML: sources come from LLM/web output and must not be rendered as HTML
+          sourcesEl.textContent = "Sources: ";
+          for (const s of data.sources) {
+            const span = document.createElement("span");
+            span.textContent = s;
+            sourcesEl.appendChild(span);
+          }
         }
       } catch (err) {
         answerEl.textContent = "Error: " + err.message;
