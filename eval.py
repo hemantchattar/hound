@@ -1,5 +1,6 @@
 import anthropic
 import time
+import voyageai
 from hound import ask, build_client
 from pydantic import BaseModel
 
@@ -57,11 +58,27 @@ def judge(client: anthropic.Anthropic, question: str, answer: str, criteria: str
     return response.parsed_output
 
 
+def ask_with_retry(client, question: str, retries: int = 5, wait: int = 30) -> str:
+    """Voyage's free tier is 3 RPM; a single agent run can burst several
+    search_docs embeddings. Retry the run when the embeddings get throttled."""
+    for attempt in range(retries):
+        try:
+            return ask(client, question)
+        except voyageai.error.RateLimitError:
+            if attempt == retries - 1:
+                raise
+            print(f"  (voyage rate-limited, waiting {wait}s...)")
+            time.sleep(wait)
+
+
 def evaluate() -> None:
     passed = 0
-    for case in TEST_CASES:
-        
-        answer = ask(client, case["question"])
+    for i, case in enumerate(TEST_CASES):
+        # Space cases out to stay friendly to Voyage's free-tier 3 RPM limit;
+        # ask_with_retry absorbs any in-case bursts that still trip it.
+        if i > 0:
+            time.sleep(20)
+        answer = ask_with_retry(client, case["question"])
         verdict = judge(client, case["question"], answer, case["criteria"])
         if verdict.passed:
             passed += 1

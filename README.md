@@ -80,6 +80,29 @@ One agent, four behaviors: **retrieve + cite**, **web + cite**, **compute**, **r
 | **Temporal grounding** | Injects the current date into the system prompt so the agent searches the current year and doesn't answer with stale, training-cutoff-era info |
 | **Evaluation** | `eval.py`: a test set (incl. adversarial paraphrases + should-refuse cases) scored by an **LLM-as-judge** — measures answer quality *and* source grounding, not just retrieval |
 
+## Evaluation results
+
+Latest run of `eval.py` (9 cases: retrieve-and-cite, adversarial paraphrases, live-web,
+multi-step math, and a should-refuse case), graded by an LLM-as-judge:
+
+```
+Answer quality: 9/9
+```
+
+**What the eval caught (more useful than the score):** on *"what is Anthropic's latest Claude
+model?"*, the judge passed the case but repeatedly noted it did so *"regardless of factual
+accuracy"* — the answer named Claude models and cited a URL, which is all that case's criteria
+(`mentions a current Claude model and cites a URL`) actually required. In other words the criterion
+was **grounding-shaped, not fact-shaped**: an answer can pass by citing *a* source even if the
+specific claim is wrong. The signal-carrying cases are the **citation** and **should-refuse** ones;
+the fix for the "latest model" case is to tighten its criterion to check the *claimed* model against
+the cited source. Lesson: a green eval score is not the same as factual correctness — which is
+exactly the kind of thing an eval harness exists to surface.
+
+> The run is spaced out to respect Voyage's free-tier embedding limit (3 RPM), and
+> `ask_with_retry` absorbs any in-run bursts that still trip it, so the harness completes without a
+> paid key.
+
 ## Two implementations
 
 The same agent, built twice:
